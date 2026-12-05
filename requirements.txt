@@ -1,5 +1,6 @@
-﻿torch
-numpy
-opencv-python
-flask
-pillow
+# Runtime. torch is installed separately by start.bat (CUDA 12.4 wheel) or CI (CPU wheel).
+torch>=2.6,<2.8
+numpy>=2.0,<3
+opencv-python>=4.10
+flask>=3.1,<4
+pillow>=11

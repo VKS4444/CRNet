@@ -112,11 +112,25 @@ def count_params(m: nn.Module) -> int:
 
 
 def save_ckpt(path, model, epoch: int, metrics: dict) -> None:
-    torch.save({"model": model.state_dict(), "epoch": epoch, "metrics": metrics}, path)
+    """Save weights + plain-Python metadata only (no pickled objects), so loading can stay safe."""
+    safe = {k: v for k, v in metrics.items() if isinstance(v, (int, float, str, bool, list, type(None)))}
+    torch.save({"model": model.state_dict(), "epoch": int(epoch), "metrics": safe}, path)
+
+
+def read_ckpt(path, device="cpu") -> dict:
+    """The ONLY place checkpoints are deserialised. `weights_only=True` refuses arbitrary pickled
+    objects, so a tampered .pt file cannot execute code on load."""
+    from pathlib import Path
+    p = Path(path)
+    if p.suffix != ".pt" or not p.is_file():
+        raise FileNotFoundError(f"not a checkpoint file: {p}")
+    ck = torch.load(p, map_location=device, weights_only=True)
+    if not isinstance(ck, dict) or "model" not in ck:
+        raise ValueError(f"{p} is not a CRNet checkpoint")
+    return ck
 
 
 def load_ckpt(path, device="cpu") -> CRNet:
-    ck = torch.load(path, map_location=device, weights_only=False)
     m = CRNet().to(device)
-    m.load_state_dict(ck["model"])
+    m.load_state_dict(read_ckpt(path, device)["model"])     # strict: architecture must match exactly
     return m

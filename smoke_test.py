@@ -57,7 +57,7 @@ print(f"[ok] CRNet: {n / 1e6:.2f}M params (< 10M)")
 #    defensive tile on that side; otherwise wait. BC should learn this from pixels.
 def make_match(n_ticks=160):
     frames, cards, elix, card, tile = [], [], [], [], []
-    for t in range(n_ticks):
+    for _ in range(n_ticks):
         f = rng.integers(0, 40, (3, 128, 72), dtype=np.uint8)
         threat = rng.random() < 0.3
         side = int(rng.integers(0, 2))
@@ -98,6 +98,7 @@ print(f"[ok] live decision in {lat:.1f} ms on {device} -> card={card} tile={tile
 
 # 5) PPO update on a fake trajectory
 from crbot.agent import Step  # noqa: E402
+
 steps = []
 for _ in range(40):
     c, t_, lp, vv, mk, _, _ = agent.decide(obs)
@@ -107,10 +108,11 @@ ref = load_ckpt(CKPT_DIR / "bc_best.pt", device).eval()
 opt = torch.optim.Adam(model.parameters(), lr=5e-5)
 stats = ppo_update(model, ref, opt, (steps, adv, ret), device, epochs=1, mb=16)
 assert all(np.isfinite(list(stats.values())))
-print(f"[ok] PPO update: " + " ".join(f"{k}={v:.3f}" for k, v in stats.items()))
+print("[ok] PPO update: " + " ".join(f"{k}={v:.3f}" for k, v in stats.items()))
 
 # 6) dashboard API
 from dashboard import app  # noqa: E402
+
 c = app.test_client()
 assert c.get("/").status_code == 200
 assert c.get("/api/live").get_json().get("heatmap")

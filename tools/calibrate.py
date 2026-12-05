@@ -1,8 +1,8 @@
-﻿"""Check / tune the screen layout in config.json against your BlueStacks screen.
+"""Check / tune the screen layout in config.json against your BlueStacks screen.
 
-  python calibrate.py                     # screenshot -> calib/overlay.png with every region drawn
-  python calibrate.py --image shot.png    # same, from a saved screenshot (no emulator needed)
-  python calibrate.py --template win --box 0.10 0.55 0.90 0.65
+  python tools/calibrate.py                     # screenshot -> calib/overlay.png with every region drawn
+  python tools/calibrate.py --image shot.png    # same, from a saved screenshot (no emulator needed)
+  python tools/calibrate.py --template win --box 0.10 0.55 0.90 0.65
         # on the VICTORY screen: crop that region into templates/win.png (also: loss, draw)
 
 Open calib/overlay.png: green = arena + 18x32 tile grid, yellow = card slots,
@@ -10,6 +10,11 @@ magenta = elixir bar (with the elixir value read from it). Edit config.json
 until the boxes sit on the right things, then re-run.
 """
 from __future__ import annotations
+
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # run from tools/: make crbot importable
 
 import argparse
 

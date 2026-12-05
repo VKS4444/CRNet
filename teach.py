@@ -1,4 +1,4 @@
-﻿"""Play matches with the scripted teacher and save them as imitation data.
+"""Play matches with the scripted teacher and save them as imitation data.
 
   python teach.py --matches 20 --auto-restart
   python teach.py --matches 1 --debug-frames      # also dump a full screenshot every 5 s to calib/debug/
@@ -101,10 +101,9 @@ def main():
             save_match(path, frames, cards, elixir, card, tile, r, hp=np.asarray(hp, np.float32))
             print(f"match {i + 1}: {len(frames)} ticks, {sum(c != WAIT for c in card)} plays, result={result}, "
                   f"crowns(us,them)={teacher.towers.crowns()} | running W-L {wins}-{losses} -> {path.name}", flush=True)
-            if args.auto_restart and i + 1 < args.matches:
-                if not restart_match(adb, cfg, vision):
-                    print("could not open Training Camp safely; stopping")
-                    break
+            if args.auto_restart and i + 1 < args.matches and not restart_match(adb, cfg, vision):
+                print("could not open Training Camp safely; stopping")
+                break
     finally:
         adb.close()
 

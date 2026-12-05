@@ -1,4 +1,4 @@
-﻿"""Stage 2 - reinforcement learning (PPO) in live Training Camp matches.
+"""Stage 2 - reinforcement learning (PPO) in live Training Camp matches.
 
 Starts from the behaviour-cloned checkpoint and keeps improving by playing:
 each update = `--matches-per-update` real matches, then a PPO step.
@@ -19,7 +19,7 @@ import torch
 import torch.nn.functional as F
 
 from crbot.config import load_config
-from crbot.model import WAIT, load_ckpt, save_ckpt
+from crbot.model import WAIT, load_ckpt, read_ckpt, save_ckpt
 from crbot.runlog import CKPT_DIR, METRICS, WINRATE, append
 
 RESULT_REWARD = {"win": 1.0, "loss": -1.0, "draw": 0.0}
@@ -69,7 +69,7 @@ def ppo_update(model, ref_model, opt, batch, device, epochs=3, mb=64, clip=0.2, 
     k = 0
     for _ in range(epochs):
         for idx in torch.randperm(n).split(mb):
-            g = lambda x: x[idx].to(device)
+            g = lambda x, idx=idx: x[idx].to(device)
             cl, pl, v = model(g(arena), g(cards), g(elixir))
             logp, entropy, logp_c = policy_logp(cl, pl, g(mask), g(card), g(tile))
             ratio = (logp - g(old_logp)).exp()
@@ -111,7 +111,7 @@ def main():
     ref = copy.deepcopy(model).eval()
     for p in ref.parameters():
         p.requires_grad_(False)
-    bc_epochs = torch.load(args.init, map_location="cpu", weights_only=False).get("epoch", 0)
+    bc_epochs = read_ckpt(args.init).get("epoch", 0)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
     agent = Agent(cfg, model, device, mode="sample", temperature=args.temperature)
     adb, vision = ADB(cfg), Vision(cfg)

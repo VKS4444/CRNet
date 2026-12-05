@@ -1,9 +1,9 @@
-﻿"""Screen layout + runtime config.
+"""Screen layout + runtime config.
 
 All screen regions are NORMALISED (0..1) against the emulator's portrait
 resolution, so the same config works at 720x1280, 900x1600, 1080x1920 ...
 Defaults are approximate for Clash Royale in a 9:16 BlueStacks instance:
-run `python calibrate.py` and tweak config.json until the overlay lines up.
+run `python tools/calibrate.py` and tweak config.json until the overlay lines up.
 """
 from __future__ import annotations
 
@@ -66,14 +66,50 @@ class Config:
     def save(self, path: Path = CONFIG_PATH) -> None:
         path.write_text(json.dumps(asdict(self), indent=2))
 
+    def validate(self) -> None:
+        """Reject a malformed config.json early with a clear message (instead of odd taps later)."""
+        def box(name, v, n=4):
+            if not (isinstance(v, list) and len(v) == n and all(isinstance(x, (int, float)) and 0 <= x <= 1 for x in v)):
+                raise ValueError(f"config.{name} must be {n} numbers in 0..1, got {v!r}")
+        for name in ("arena", "elixir_bar", "hand_panel"):
+            box(name, getattr(self, name))
+        box("card_size", self.card_size, 2)
+        if not (isinstance(self.card_slots, list) and len(self.card_slots) == N_CARDS):
+            raise ValueError("config.card_slots must list 4 [x, y] pairs")
+        for i, s in enumerate(self.card_slots):
+            box(f"card_slots[{i}]", s, 2)
+        if not 0 < float(self.decision_hz) <= 10:
+            raise ValueError("config.decision_hz must be in (0, 10]")
+        if not 0 <= float(self.min_play_prob) <= 1:
+            raise ValueError("config.min_play_prob must be in 0..1")
+        if not isinstance(self.device, str) or not self.device or any(c in self.device for c in " ;&|\"'"):
+            raise ValueError("config.device must be a host:port or serial, e.g. 127.0.0.1:5555")
+
 
 def load_config(path: Path = CONFIG_PATH) -> Config:
     cfg = Config()
     if path.exists():
         data = json.loads(path.read_text())
+        if not isinstance(data, dict):
+            raise ValueError(f"{path} must hold a JSON object")
         for k, v in data.items():
             if hasattr(cfg, k):
                 setattr(cfg, k, v)
     else:
         cfg.save(path)
+    cfg.validate()
     return cfg
+
+
+def ffmpeg_path(cfg: Config | None = None) -> str:
+    """ffmpeg for decoding the screen stream / videos: $CRBOT_FFMPEG, else the copy that ships
+    next to BlueStacks' adb, else ffmpeg on PATH."""
+    import shutil
+    env = os.environ.get("CRBOT_FFMPEG")
+    if env:
+        return env
+    adb = Path((cfg or Config()).adb_path)
+    bundled = adb.with_name("ffmpeg.exe")
+    if bundled.exists():
+        return str(bundled)
+    return shutil.which("ffmpeg") or str(bundled)

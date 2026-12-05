@@ -7,14 +7,15 @@ no gap in frames mid-match.
 """
 from __future__ import annotations
 
+import contextlib
 import subprocess
 import threading
 import time
-from pathlib import Path
 
 import numpy as np
 
-FFMPEG = Path(r"C:\Program Files\BlueStacks_nxt\ffmpeg.exe")
+from .config import Config, ffmpeg_path
+
 ROTATE_S = 170
 
 
@@ -22,7 +23,7 @@ class ScreenStream:
     def __init__(self, adb_path: str, device: str, width: int = 450, height: int = 800, bitrate: str = "6M"):
         self.cmd_rec = [adb_path, "-s", device, "exec-out", "screenrecord", "--output-format=h264",
                         f"--size={width}x{height}", f"--bit-rate={bitrate}", "-"]
-        self.cmd_dec = [str(FFMPEG), "-hide_banner", "-loglevel", "error", "-probesize", "200000",
+        self.cmd_dec = [ffmpeg_path(Config(adb_path=adb_path)), "-hide_banner", "-loglevel", "error", "-probesize", "200000",
                         "-analyzeduration", "100000", "-f", "h264", "-i", "pipe:0",
                         "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]
         self.w, self.h = width, height
@@ -56,10 +57,8 @@ class ScreenStream:
                     self._cv.notify_all()
         finally:
             for p in (dec, rec):
-                try:
+                with contextlib.suppress(OSError):
                     p.kill()
-                except Exception:
-                    pass
             done.set()
 
     def latest(self, timeout: float = 10.0) -> np.ndarray:
@@ -73,7 +72,5 @@ class ScreenStream:
     def close(self):
         self._stop = True
         for p in self._procs:
-            try:
+            with contextlib.suppress(OSError):
                 p.kill()
-            except Exception:
-                pass

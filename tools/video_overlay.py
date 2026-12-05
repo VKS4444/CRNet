@@ -1,4 +1,8 @@
 """Debug: crop the game out of a video frame, resize to 450x800, draw the config regions on it."""
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # run from tools/: make crbot importable
 import sys
 
 import cv2

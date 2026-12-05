@@ -129,7 +129,7 @@ def main():
     if args.probe:
         print("Click in BlueStacks; Ctrl+C to stop.")
         while True:
-            for t, a, b in reader.pop():
+            for _t, a, b in reader.pop():
                 print(f"down {a[0]:.3f},{a[1]:.3f}  up {b[0]:.3f},{b[1]:.3f}  slot={screen_to_slot(cfg, *a)} "
                       f"tile={screen_to_tile(cfg, *b)}")
             time.sleep(0.1)

@@ -18,10 +18,10 @@ from pathlib import Path
 
 import numpy as np
 
-from .config import GRID_H, GRID_W, WAIT, Config
+from .config import GRID_H, GRID_W, WAIT, Config, ffmpeg_path
 from .vision import Vision
 
-FFMPEG = r"C:\Program Files\BlueStacks_nxt\ffmpeg.exe"
+FFMPEG = ffmpeg_path()
 FPS = 10                                  # analysis rate; decisions are recorded at cfg.decision_hz
 W, H = 450, 800
 
@@ -40,7 +40,7 @@ def probe_box(video: str, at: float = 120.0) -> tuple[int, int, int, int]:
     return x0, y0, x1 - x0, y1 - y0
 
 
-def frames(video: str, box) -> "iter[np.ndarray]":
+def frames(video: str, box) -> iter[np.ndarray]:
     x, y, w, h = box
     cmd = [FFMPEG, "-loglevel", "error", "-i", video, "-an",
            "-vf", f"fps={FPS},crop={w}:{h}:{x}:{y},scale={W}:{H}:flags=bicubic",
@@ -71,6 +71,13 @@ def slot_states(crops: np.ndarray) -> list[str]:
         else:
             out.append("other")
     return out
+
+
+_LABEL_K = np.ones(5) / 5                                   # a card-name label is a few tiles wide
+
+
+def _label_width_smooth(row: np.ndarray) -> np.ndarray:
+    return np.convolve(row, _LABEL_K, "same")
 
 
 def label_grid(img: np.ndarray, cfg: Config) -> np.ndarray:
@@ -131,8 +138,7 @@ def extract(video: str, cfg: Config, verbose: bool = True, debug_dir: Path | Non
         for (te, s, base) in pending:
             new = np.clip(mg - base, 0, None)
             new[:, -1] = 0                                          # elixir x2 / crown counters on the edge
-            k = np.ones(5) / 5                                      # a label is a few tiles wide
-            sm = np.apply_along_axis(lambda row: np.convolve(row, k, "same"), 1, new)
+            sm = np.apply_along_axis(_label_width_smooth, 1, new)
             if sm.max() >= 4:
                 r, c = np.unravel_index(int(np.argmax(sm)), sm.shape)
                 seg.plays.append((te, s, int(min(r + 2, GRID_H - 1)) * GRID_W + int(c)))   # label floats ~2 tiles above

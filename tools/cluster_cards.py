@@ -3,6 +3,10 @@
 Writes calib/card_clusters.png (one row per cluster, 8 examples each) and
 calib/card_clusters.npz (cluster centres of the grey-normalised 20x16 crops).
 """
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))   # run from tools/: make crbot importable
 import glob
 
 import cv2

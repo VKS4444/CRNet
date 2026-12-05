@@ -1,15 +1,14 @@
-﻿"""Screen -> model observation, plus game-phase detection.
+"""Screen -> model observation, plus game-phase detection.
 
 No pre-trained vision models: the network learns its own features from raw
 (downsampled) pixels. This module only crops/resizes and reads two hand-coded
 signals: the elixir count (pixel colour) and the end-of-match screen (templates
-you capture yourself with calibrate.py).
+you capture yourself with tools/calibrate.py).
 """
 from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -89,7 +88,7 @@ class Vision:
         """Is template `name` (templates/<name>.png, captured at stream resolution) on screen?"""
         tpl = self.templates.get(name)
         if tpl is None:
-            raise FileNotFoundError(f"templates/{name}.png missing - capture it with calibrate.py --template {name}")
+            raise FileNotFoundError(f"templates/{name}.png missing - capture it with tools/calibrate.py --template {name}")
         bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
         if tpl.shape[0] > bgr.shape[0] or tpl.shape[1] > bgr.shape[1]:
             return False
@@ -119,7 +118,7 @@ class Vision:
     def match_result(self, img: np.ndarray, thresh: float = 0.80) -> str | None:
         """'win' / 'loss' / 'draw' if the matching result template is on screen.
 
-        Capture templates with: python calibrate.py --template win  (on a victory screen) etc.
+        Capture templates with: python tools/calibrate.py --template win  (on a victory screen) etc.
         """
         bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
         tpl = self.templates.get("winner")

@@ -1,0 +1,42 @@
+[project]
+name = "crnet"
+version = "1.0.0"
+description = "CRNet: a compact (1.95M-parameter) Clash Royale agent trained from blank weights"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["data", "runs", "calib"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, import order, bugbear, pyupgrade, bandit (security), simplify
+select = ["F", "E", "W", "I", "B", "UP", "S", "SIM"]
+ignore = [
+    "E501",    # long lines: data tables / ASCII diagrams read better unwrapped
+    "E702",    # several short statements on one line in tight numeric loops
+    "E731",    # small lambdas used as local helpers
+    "S101",    # assert is the test idiom
+    "S311",    # `random` drives game strategy and augmentation, not cryptography
+    "S603",    # subprocess with a fixed argv list (never shell=True) is how we drive adb/ffmpeg
+    "S607",    # adb / taskkill are resolved from config or PATH by design
+    "SIM108",  # ternaries are not always clearer
+    "B905",    # zip(strict=...) not needed: lengths are fixed by construction
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B"]
+"tools/*" = ["E402"]           # sys.path bootstrap must precede the crbot imports
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::UserWarning"]
+
+[tool.coverage.run]
+source = ["crbot", "dashboard", "evaluate", "train_bc", "train_rl"]
+omit = ["crbot/adb.py", "crbot/stream.py"]     # need a live emulator; exercised by play/teach runs
+
+[tool.coverage.report]
+skip_empty = true

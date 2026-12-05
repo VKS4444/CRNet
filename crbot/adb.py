@@ -6,10 +6,10 @@
 """
 from __future__ import annotations
 
+import contextlib
 import struct
 import subprocess
 import threading
-import time
 
 import numpy as np
 
@@ -83,8 +83,6 @@ class ADB:
     def close(self) -> None:
         if self.stream is not None:
             self.stream.close()
-        try:
+        with contextlib.suppress(OSError):           # shell may already be gone
             self._shell.stdin.close()
             self._shell.terminate()
-        except Exception:
-            pass

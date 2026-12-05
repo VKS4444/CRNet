@@ -1,6 +1,7 @@
-﻿"""Real-time agent loop: screen -> CRNet -> tap, shared by play / RL / evaluate."""
+"""Real-time agent loop: screen -> CRNet -> tap, shared by play / RL / evaluate."""
 from __future__ import annotations
 
+import logging
 import time
 from dataclasses import dataclass, field
 
@@ -144,8 +145,8 @@ def publish_live(*args, **kwargs):
     """Dashboard output is best-effort: it must never interrupt a match."""
     try:
         _publish_live(*args, **kwargs)
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001 - a dashboard hiccup must not end a match
+        logging.getLogger(__name__).debug("live publish skipped: %s", e)
 
 
 def _publish_live(img, cfg, elixir, probs, card, tile, heat, value, t_match, mode="crnet"):

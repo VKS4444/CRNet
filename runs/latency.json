@@ -1,0 +1,36 @@
+{
+  "python": "3.13.5",
+  "torch": "2.6.0+cu124",
+  "cpu": {
+    "model": {
+      "mean_ms": 39.89,
+      "p50_ms": 30.24,
+      "p95_ms": 72.94
+    },
+    "decide": {
+      "mean_ms": 43.83,
+      "p50_ms": 35.39,
+      "p95_ms": 74.85
+    }
+  },
+  "params": 1951652,
+  "decision_budget_ms": 500.0,
+  "vision": {
+    "mean_ms": 1.26,
+    "p50_ms": 1.07,
+    "p95_ms": 2.23
+  },
+  "cuda": {
+    "model": {
+      "mean_ms": 31.78,
+      "p50_ms": 29.8,
+      "p95_ms": 45.88
+    },
+    "decide": {
+      "mean_ms": 17.34,
+      "p50_ms": 11.73,
+      "p95_ms": 48.85
+    },
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+  }
+}

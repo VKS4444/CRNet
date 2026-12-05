@@ -11,3 +11,5 @@ runs/ckpt/*
 runs_*.log
 config.json
 CRNet_share.zip
+.coverage
+!runs/latency.json

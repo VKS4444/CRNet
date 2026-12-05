@@ -1,5 +1,9 @@
 # CRNet: a Clash Royale agent trained from blank weights
 
+[![ci](https://github.com/VKS4444/CRNet/actions/workflows/ci.yml/badge.svg)](https://github.com/VKS4444/CRNet/actions/workflows/ci.yml)
+
+**Judges:** [EVALUATION.md](EVALUATION.md) maps every requirement and criterion (alignment, quality, security, efficiency, testing, accessibility) to code and evidence. Security details: [SECURITY.md](SECURITY.md).
+
 This is a compact deep-learning agent (about 2M parameters, under the 10M cap) that plays Clash Royale in BlueStacks in real time. It sees only screen pixels and acts only by tapping through ADB. It uses no pre-trained models and no external AI APIs.
 
 ```
@@ -35,7 +39,7 @@ If your BlueStacks ADB port isn't `127.0.0.1:5555`, change `device` in `config.j
    * `record.py`: your own matches, captured from touch events.
 1. **Imitation learning** (`train_bc.py`, default `--pattern "teacher2_*.npz,video_*.npz"`). The agent clones the demonstrated card and tile choices; winning matches count 3×. Mirroring left↔right doubles the data.
 2. **Reinforcement learning** (`train_rl.py`). PPO runs in live Training Camp matches, starting from the BC checkpoint. The reward is ±1 for a win or loss, with a small penalty for leaking elixir. A KL anchor keeps the agent close to the BC policy.
-3. **Evaluation** (`evaluate.py`). Each checkpoint plays N matches, and its win rate is written to `runs/winrate.jsonl`.
+3. **Evaluation** (`evaluate.py --baseline --every 5`). The untrained net (epoch 0) and each checkpoint play N matches; win rate and its 95% Wilson interval go to `runs/winrate.jsonl` and the dashboard.
 
 ## Setup (once)
 1. In BlueStacks, go to **Settings → Advanced** and turn on **Android Debug Bridge**. Note the port (usually `127.0.0.1:5555`) and set it as `device` in `config.json`. Then go to **Settings → Display**, choose **Portrait**, and set the resolution to 720×1280 or 1080×1920.
@@ -43,16 +47,16 @@ If your BlueStacks ADB port isn't `127.0.0.1:5555`, change `device` in `config.j
    ```
    py -3.13 -m venv .venv
    .venv\Scripts\pip install torch --index-url https://download.pytorch.org/whl/cu124
-   .venv\Scripts\pip install numpy opencv-python flask pillow
+   .venv\Scripts\pip install -r requirements.txt
    ```
 3. Calibrate. Open a Training Camp match, then run:
    ```
-   .venv\Scripts\python calibrate.py
+   .venv\Scripts\python tools/calibrate.py
    ```
    Open `calib/overlay.png`. Edit `arena`, `card_slots`, `card_size` and `elixir_bar` in `config.json` until the overlay lines up: the grid should cover the arena, the yellow boxes the 4 cards, and the magenta box the elixir bar. Re-run until it fits.
 4. Capture result templates. On a **victory** screen, run:
    ```
-   .venv\Scripts\python calibrate.py --template win --box x0 y0 x1 y1
+   .venv\Scripts\python tools/calibrate.py --template win --box x0 y0 x1 y1
    ```
    Do the same on a **defeat** screen with `--template loss`. Pick a box around the "Winner!" banner. It appears in a different position on victory and defeat, so each template only matches its own result.
 5. Fix `restart_sequence` in `config.json`. These are the taps that go from the results screen to a new Training Camp match.
@@ -68,6 +72,16 @@ If your BlueStacks ADB port isn't `127.0.0.1:5555`, change `device` in `config.j
 .venv\Scripts\python play.py --ckpt runs/ckpt/rl_latest.pt                # live judging
 ```
 `smoke_test.py` checks the whole pipeline offline on synthetic data. It needs no emulator.
+
+## Development
+```
+.venv\Scripts\pip install -r requirements-dev.txt
+.venv\Scriptsuff check .                       # lint, including bandit security rules
+.venv\Scripts\pytest -q --cov=crbot             # 54 offline tests, no emulator needed
+.venv\Scripts\python tools/bench_latency.py      # per-tick latency -> runs/latency.json
+.venv\Scripts\pip-audit -r requirements.txt     # known-vulnerable dependencies
+```
+CI runs all four on every push.
 
 ## Notes
 * Expect noisy behaviour after one day of data. Aim for at least 30 matches recorded with **one fixed deck**, and play deliberate counters, such as a defending troop placed in the centre to pull a push. The agent learns what you show it.
