@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+# large / machine-specific
+data/matches/
+calib/
+runs/*
+!runs/ckpt/
+runs/ckpt/*
+!runs/ckpt/bc_best.pt
+runs_*.log
+config.json
+CRNet_share.zip
