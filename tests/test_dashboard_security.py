@@ -44,7 +44,7 @@ def client(monkeypatch):
 
 
 def test_index_and_apis_load(client):
-    for path in ("/", "/api/live", "/api/metrics", "/api/run"):
+    for path in ("/", "/static/app.js", "/static/style.css", "/api/live", "/api/metrics", "/api/run"):
         assert client.get(path, **LOCAL).status_code == 200
 
 
@@ -99,18 +99,38 @@ def test_security_headers(client):
     h = client.get("/", **LOCAL).headers
     assert h["X-Frame-Options"] == "DENY"
     assert h["X-Content-Type-Options"] == "nosniff"
-    assert "frame-ancestors 'none'" in h["Content-Security-Policy"]
+    csp = h["Content-Security-Policy"]
+    assert "frame-ancestors 'none'" in csp and "script-src 'self';" in csp
+    assert "unsafe-inline" not in csp and "unsafe-eval" not in csp      # no inline script or style at all
+
+
+def test_page_has_no_inline_script_or_html_injection(client):
+    html = client.get("/", **LOCAL).get_data(as_text=True)
+    assert not re.search(r"<script(?![^>]*\bsrc=)", html)             # every <script> is an external file
+    assert not re.search(r"\son\w+=", html) and "style=" not in html   # no inline handlers / styles (CSP)
+    js = client.get("/static/app.js", **LOCAL).get_data(as_text=True)
+    assert "innerHTML" not in js and "eval(" not in js                  # data is written with textContent
+
+
+def test_metrics_include_offline_eval_and_teacher(client, root):
+    (root / "runs").mkdir(exist_ok=True)
+    (root / "runs" / "offline_eval.json").write_text(json.dumps({"rows": [{"name": "random", "play_acc": 0.25}]}))
+    d = client.get("/api/metrics", **LOCAL).get_json()
+    assert d["offline"]["rows"][0]["name"] == "random" and "teacher" in d
 
 
 def test_dashboard_is_accessible(client):
     html = client.get("/", **LOCAL).get_data(as_text=True)
+    css = client.get("/static/style.css", **LOCAL).get_data(as_text=True)
     assert '<html lang="en"' in html
     assert 'aria-live="polite"' in html                             # status changes are announced
     assert re.search(r'<label[^>]+for="mode"', html) and re.search(r'<label[^>]+for="nMatch"', html)
     for cid in ("wr", "curves", "rl", "heat", "epHeat"):           # every chart has a text alternative
         assert re.search(rf'id="{cid}"[^>]*(role="img"[^>]*aria-label|aria-label[^>]*role="img")', html), cid
     assert 'id="wrTable"' in html                                  # win-rate numbers as a real table
-    assert ":focus-visible" in html and "prefers-reduced-motion" in html
+    assert ":focus-visible" in css and "prefers-reduced-motion" in css
+    assert 'href="#main"' in html and 'id="main"' in html          # skip link for keyboard users
+    assert 'alt="' in html and 'id="offTable"' in html
 
 
 def test_server_binds_to_loopback_only():

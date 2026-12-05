@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CRNet - live</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to results</a>
+<header>
+  <h1>CRNet &middot; Clash Royale agent</h1>
+  <span id="status" role="status" aria-live="polite">waiting for agent&hellip;</span>
+  <div id="ctl" role="group" aria-label="Run controls">
+    <label for="mode" class="sr-only">Who plays</label>
+    <select id="mode">
+      <option value="crnet">CRNet (trained model)</option>
+      <option value="teacher">Scripted teacher</option>
+    </select>
+    <label for="nMatch" class="mute">matches</label>
+    <input id="nMatch" type="number" min="1" max="100" value="5">
+    <button id="startBtn" type="button">&#9654; Start game</button>
+    <button id="stopBtn" type="button" disabled>&#9632; Stop</button>
+  </div>
+</header>
+
+<section class="panel top" aria-labelledby="runTitle">
+  <h2 id="runTitle">Autonomous run <span id="runState" class="plain"></span></h2>
+  <pre id="runLog" aria-live="polite" tabindex="0">Press Start: the agent opens Training Camp in BlueStacks and plays on its own.</pre>
+</section>
+
+<main id="main">
+  <section class="panel" aria-labelledby="liveTitle">
+    <h2 id="liveTitle">Live board + placement heatmap</h2>
+    <div id="arenaWrap">
+      <img id="frame" alt="Live BlueStacks screen of the current match">
+      <canvas id="heat" width="270" height="480" role="img"
+              aria-label="Placement heatmap of where the agent wants to drop its next card"></canvas>
+    </div>
+    <div class="gap">
+      <div class="row"><span>Elixir</span><span id="elx">-</span></div>
+      <div class="bar"><div id="elxBar" class="elx"></div></div>
+    </div>
+    <h2 class="gap">Action probabilities</h2>
+    <div id="probs"></div>
+    <div class="row gap"><span>Value estimate</span><span id="val">-</span></div>
+  </section>
+
+  <div>
+    <div class="grid">
+      <section class="panel" aria-labelledby="wrTitle">
+        <h2 id="wrTitle">Win rate by epoch (live Training Camp)</h2>
+        <div class="big" id="wrNow">-</div>
+        <canvas class="chart" id="wr" role="img"
+                aria-label="Line chart of live win rate by epoch; the same numbers are in the table below"></canvas>
+        <table class="data" id="wrTable">
+          <caption class="sr-only">Live win rate by checkpoint epoch with 95% Wilson interval</caption>
+          <thead><tr><th scope="col">Stage</th><th scope="col">Epoch</th><th scope="col">Win rate</th>
+            <th scope="col">W-L-D</th><th scope="col">95% CI</th></tr></thead>
+          <tbody><tr><td colspan="5">no live evaluations yet: run evaluate.py --baseline --every 5</td></tr></tbody>
+        </table>
+        <p class="note" id="teacherNote"></p>
+      </section>
+      <section class="panel" aria-labelledby="offTitle">
+        <h2 id="offTitle">Held-out matches: epoch 0 &rarr; final vs baselines</h2>
+        <canvas class="chart" id="off" role="img"
+                aria-label="Line chart of held-out placement error and card-slot accuracy by epoch, with random and naive baselines; numbers in the table below"></canvas>
+        <table class="data" id="offTable">
+          <caption class="sr-only">Held-out evaluation of baselines and checkpoints</caption>
+          <thead><tr><th scope="col">Policy</th><th scope="col">Card slot</th><th scope="col">Tile top-5</th>
+            <th scope="col">Within 2 tiles</th><th scope="col">Tile error</th></tr></thead>
+          <tbody><tr><td colspan="5">run evaluate_offline.py</td></tr></tbody>
+        </table>
+      </section>
+    </div>
+    <div class="grid gap16">
+      <section class="panel" aria-labelledby="curTitle">
+        <h2 id="curTitle">Imitation training curves</h2>
+        <canvas class="chart" id="curves" role="img"
+                aria-label="Imitation training curves: validation loss, tile top-5 and card accuracy per epoch"></canvas>
+      </section>
+      <section class="panel" aria-labelledby="epTitle">
+        <h2 id="epTitle">Placement heatmap by epoch (validation)</h2>
+        <div class="split">
+          <canvas id="epHeat" width="180" height="320" role="img"
+                  aria-label="Validation placement heatmap for the selected epoch"></canvas>
+          <div class="grow">
+            <label for="epSlider" class="sr-only">Epoch</label>
+            <input type="range" id="epSlider" min="0" max="0" value="0">
+            <div class="big" id="epLabel" aria-live="polite">-</div>
+            <div class="row"><span>tile top-1 / top-5</span><span id="epAcc">-</span></div>
+            <div class="row"><span>card accuracy (plays)</span><span id="epCard">-</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="grid gap16">
+      <section class="panel" aria-labelledby="rlTitle">
+        <h2 id="rlTitle">RL (PPO) updates</h2>
+        <canvas class="chart" id="rl" role="img"
+                aria-label="PPO updates: policy entropy and KL divergence to the imitation model"></canvas>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

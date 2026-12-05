@@ -5,8 +5,8 @@
 
 Measures, on a synthetic 450x800 battle screen:
   vision   - Vision.observe(): arena downscale + frame stack + 4 card crops + elixir read
-  model    - one CRNet forward pass (batch 1)
-  decide   - Agent.decide(): forward + action mask + greedy pick + heatmap for the dashboard
+  model    - one CRNet forward pass (batch 1): eager, and replayed as a CUDA Graph on GPU
+  decide   - Agent.decide(): forward + action mask + greedy pick + heatmap for the dashboard (what live play runs)
 The agent decides at 2 Hz (500 ms per tick), so vision + decide must stay well under that.
 """
 from __future__ import annotations
@@ -26,6 +26,7 @@ import torch
 
 from crbot.agent import Agent
 from crbot.config import ROOT, Config
+from crbot.infer import FastPolicy
 from crbot.model import CRNet, count_params
 from crbot.vision import Vision
 
@@ -73,12 +74,13 @@ def main() -> None:
         torch.manual_seed(0)
         model = CRNet().to(dev).eval()
         sync = torch.cuda.synchronize if dev == "cuda" else (lambda: None)
-        t = lambda a, dt=None, dev=dev: torch.as_tensor(np.asarray(a)[None], device=dev, dtype=dt)
-        with torch.no_grad():
-            fwd = timeit(lambda model=model, t=t: model(t(obs.arena), t(obs.cards), t(obs.elixir, torch.float32)),
-                         args.iters, sync)
+        eager = FastPolicy(model, dev, use_graph=False)
+        out[dev] = {"model_eager": timeit(lambda p=eager: p(obs.arena, obs.cards, obs.elixir), args.iters, sync)}
+        if dev == "cuda":
+            graph = FastPolicy(model, dev, use_graph=True)
+            out[dev]["model_cuda_graph"] = timeit(lambda p=graph: p(obs.arena, obs.cards, obs.elixir), args.iters, sync)
         agent = Agent(cfg, model, dev)
-        out[dev] = {"model": fwd, "decide": timeit(lambda agent=agent: agent.decide(obs), args.iters, sync)}
+        out[dev]["decide"] = timeit(lambda agent=agent: agent.decide(obs), args.iters, sync)
         if dev == "cuda":
             out[dev]["gpu"] = torch.cuda.get_device_name(0)
     (ROOT / "runs").mkdir(parents=True, exist_ok=True)

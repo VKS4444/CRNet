@@ -10,6 +10,7 @@ import numpy as np
 import torch
 
 from .config import GRID_W, N_CARDS, Config
+from .infer import FastPolicy
 from .model import WAIT, CRNet
 from .runlog import LIVE, RUNS, write_atomic
 from .storage import confirm_training, restart_match, sit_out  # noqa: F401
@@ -45,6 +46,7 @@ class Agent:
     def __init__(self, cfg: Config, model: CRNet, device, mode: str = "greedy", temperature: float = 1.0):
         self.cfg, self.model, self.device = cfg, model.eval(), device
         self.mode, self.temperature = mode, temperature
+        self.policy = FastPolicy(model, device)                    # CUDA Graph replay on GPU (~1.5 ms/forward)
         # CUDA warm-up so the first real decision isn't ~2.5 s late
         from .config import CARD_H, CARD_W, FRAME_STACK, OBS_H, OBS_W
         from .vision import Observation
@@ -60,15 +62,15 @@ class Agent:
                 m[i] = False
         return m
 
-    @torch.no_grad()
+    @torch.inference_mode()
     def decide(self, obs):
-        t = lambda a, dt=None: torch.as_tensor(np.asarray(a)[None], device=self.device, dtype=dt)
-        card_logits, place_logits, value = self.model(t(obs.arena), t(obs.cards), t(obs.elixir, torch.float32))
+        # one device->host copy, then the small post-processing runs on CPU (no extra GPU launches/syncs)
+        card_logits, place_logits, value = (x.float().cpu() for x in self.policy(obs.arena, obs.cards, obs.elixir))
         mask = self.action_mask(obs.elixir)
-        logits = card_logits[0].float() / self.temperature
-        logits[~torch.as_tensor(mask, device=self.device)] = -1e9
+        logits = card_logits[0] / self.temperature
+        logits[~torch.from_numpy(mask)] = -1e9
         probs = logits.softmax(0)
-        place = place_logits[0].float().flatten(1)                     # (4, 576)
+        place = place_logits[0].flatten(1)                     # (4, 576)
 
         if self.mode == "sample":
             card = int(torch.multinomial(probs, 1))

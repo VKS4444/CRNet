@@ -28,5 +28,7 @@ jobs:
         run: pytest -q --cov=crbot --cov=dashboard --cov=train_rl --cov=evaluate --cov-report=term
       - name: Dependency audit
         run: pip-audit -r requirements.txt --progress-spinner off || true
+      - name: Offline evaluation smoke (pipeline test covers it)
+        run: pytest -q tests/test_pipeline.py
       - name: Latency benchmark (CPU)
         run: python tools/bench_latency.py --device cpu --iters 30

@@ -1,4 +1,4 @@
-﻿"""Stage 1 - imitation learning (behaviour cloning) from blank weights.
+"""Stage 1 - imitation learning (behaviour cloning) from blank weights.
 
   python train_bc.py --epochs 30
 
@@ -17,11 +17,26 @@ from torch.utils.data import DataLoader
 
 from crbot.config import GRID_H, GRID_W
 from crbot.dataset import MatchDataset, match_files
+from crbot.evaluation import heldout_split
 from crbot.model import WAIT, CRNet, count_params, save_ckpt
 from crbot.runlog import CKPT_DIR, METRICS, append
 
 
-def run_epoch(model, loader, device, opt=None, sched=None, wait_weight=0.3):
+def tile_targets(tile: torch.Tensor, sigma: float) -> torch.Tensor:
+    """Soft placement targets: a Gaussian around the demonstrated tile (sigma in tiles).
+
+    A drop one tile off is almost as good as the exact tile, so neighbours share the credit;
+    sigma=0 gives the one-hot target."""
+    if sigma <= 0:
+        return F.one_hot(tile, GRID_H * GRID_W).float()
+    rows = torch.arange(GRID_H, device=tile.device).repeat_interleave(GRID_W)
+    cols = torch.arange(GRID_W, device=tile.device).repeat(GRID_H)
+    d2 = (rows[None] - (tile // GRID_W)[:, None]) ** 2 + (cols[None] - (tile % GRID_W)[:, None]) ** 2
+    w = torch.exp(-d2.float() / (2 * sigma * sigma))
+    return w / w.sum(1, keepdim=True)
+
+
+def run_epoch(model, loader, device, opt=None, sched=None, wait_weight=0.3, tile_sigma=1.0):
     train = opt is not None
     model.train(train)
     tot = {"loss": 0.0, "card_acc": 0.0, "play_acc": 0.0, "place_top1": 0.0, "place_top5": 0.0, "place_dist": 0.0}
@@ -37,7 +52,7 @@ def run_epoch(model, loader, device, opt=None, sched=None, wait_weight=0.3):
             play = card != WAIT
             if play.any():
                 pl = place_logits[play, card[play]].flatten(1).float()           # selected card's map
-                loss_place = F.cross_entropy(pl, tile[play], label_smoothing=0.05)
+                loss_place = F.cross_entropy(pl, tile_targets(tile[play], tile_sigma))
             else:
                 pl, loss_place = None, torch.zeros((), device=device)
             loss = loss_card + loss_place
@@ -80,18 +95,20 @@ def main():
     ap.add_argument("--only-wins", action="store_true", help="clone only matches you won")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--pattern", default="teacher2_*.npz,video_*.npz",
-                    help="comma-separated globs of match shards to clone (v1 teacher data is weak)")
+                    help="comma-separated globs of match shards; 15%% of these are held out for validation")
+    ap.add_argument("--extra-train", default="teacher_*.npz",
+                    help="globs used for training only (never validation): the weaker v1 teacher's matches")
+    ap.add_argument("--tile-sigma", type=float, default=1.0, help="Gaussian placement target width in tiles (0 = one-hot)")
     args = ap.parse_args()
 
     torch.manual_seed(args.seed); random.seed(args.seed); np.random.seed(args.seed)
-    files = match_files(args.pattern)
-    if len(files) < 2:
+    if len(match_files(args.pattern)) < 2:
         raise SystemExit("Need at least 2 recorded matches in data/matches (run record.py).")
-    random.shuffle(files)
-    n_val = max(1, int(len(files) * args.val_frac))
-    train_ds = MatchDataset(files[n_val:], only_wins=args.only_wins, seed=args.seed,
+    train_files, val_files = heldout_split(args.pattern, args.val_frac, args.seed)   # same split as evaluate_offline.py
+    extra = [f for f in match_files(args.extra_train) if f not in val_files] if args.extra_train else []
+    train_ds = MatchDataset(train_files + extra, only_wins=args.only_wins, seed=args.seed,
                             result_weight={1: 3.0, 0: 1.0, -1: 0.5})
-    val_ds = MatchDataset(files[:n_val], augment=False, seed=args.seed + 1)
+    val_ds = MatchDataset(val_files, augment=False, seed=args.seed + 1)
     print(f"train: {len(train_ds)} ticks ({train_ds.n_actions()} plays) | val: {len(val_ds)} ticks ({val_ds.n_actions()} plays)")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -105,8 +122,8 @@ def main():
     CKPT_DIR.mkdir(parents=True, exist_ok=True)
     best = float("inf")
     for ep in range(1, args.epochs + 1):
-        tr, _ = run_epoch(model, tl, device, opt, sched)
-        va, heat = run_epoch(model, vl, device)
+        tr, _ = run_epoch(model, tl, device, opt, sched, tile_sigma=args.tile_sigma)
+        va, heat = run_epoch(model, vl, device, tile_sigma=args.tile_sigma)
         row = {"stage": "bc", "epoch": ep, **{f"train_{k}": v for k, v in tr.items()},
                **{f"val_{k}": v for k, v in va.items()}, "heatmap": heat.numpy().round(5).tolist()}
         append(METRICS, row)

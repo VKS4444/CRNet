@@ -13,3 +13,5 @@ config.json
 CRNet_share.zip
 .coverage
 !runs/latency.json
+!runs/metrics.jsonl
+!runs/offline_eval.json
